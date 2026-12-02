@@ -1,5 +1,7 @@
 # IntelliJ IDEA
 .idea/
+.vscode/
+.kiro/
 *.iml
 
 # Maven build output

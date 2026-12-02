@@ -56,7 +56,7 @@ public class RuleEngine {
                 " `id` int   PRIMARY KEY NOT ENFORCED,    " +
                 " `rule_id` string  ,                     " +
                 " `rule_model_id` int   ,                 " +
-                " `rule_profile_user_bitmap` binary  ,    " +
+                " `rule_profile_user_bitmap` bytes  ,     " +
                 " `caculator_groovy_code` string,         " +
                 " `rule_param_json` string,               " +
                 " `creator_name` string  ,                " +

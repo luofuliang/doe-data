@@ -15,15 +15,23 @@ import java.nio.ByteBuffer;
  * @Site: <a href="www.51doit.com">多易教育</a>
  * @QQ: 657270652
  * @Date: 2022/8/20
- * @Desc: `id` int(11) NOT NULL AUTO_INCREMENT,
- * `rule_id` varchar(50) DEFAULT NULL,
- * `rule_model_id` int(11) DEFAULT NULL,
- * `rule_profile_user_bitmap` binary(255) DEFAULT NULL,
- * `caculator_groovy_code` text,
- * `creator_name` varchar(255) DEFAULT NULL,
- * `rule_status` int(11) DEFAULT NULL,
- * `create_time` datetime DEFAULT NULL,
- * `update_time` datetime DEFAULT NULL,
+ * @Desc: 把规则实例表 rule_instance_definition 的 cdc 变更行转成 RuleMetaBean
+ *
+ * 建表语句见 sqls/rtmk规则元数据表建表.sql
+ *
+ * CREATE TABLE `rule_instance_definition` (
+ *   `id` int(11) NOT NULL AUTO_INCREMENT,
+ *   `rule_id` varchar(50) DEFAULT NULL,
+ *   `rule_model_id` int(11) DEFAULT NULL,
+ *   `rule_profile_user_bitmap` longblob,
+ *   `caculator_groovy_code` text,
+ *   `rule_param_json` text,
+ *   `creator_name` varchar(255) DEFAULT NULL,
+ *   `rule_status` int(11) DEFAULT NULL,
+ *   `create_time` datetime DEFAULT NULL,
+ *   `update_time` datetime DEFAULT NULL,
+ *   PRIMARY KEY (`id`)
+ * ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
  **/
 public class Row2RuleMetaBeanMapFunction implements MapFunction<Row, RuleMetaBean> {
     @Override

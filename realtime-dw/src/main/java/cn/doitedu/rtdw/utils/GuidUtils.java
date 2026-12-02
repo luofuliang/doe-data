@@ -17,6 +17,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 
 public class GuidUtils {
 
@@ -66,52 +69,72 @@ public class GuidUtils {
     public static void deviceAccountBindWeightHandle(String toIncAccount, String deviceId, Table table, long userId,
                                                      long registerTime) throws IOException {
 
-        // 先从hbase中找到目标设备的所有绑定账号权重信息
-        JSONArray bindWeights = getDeviceAccountBindInfo(table, deviceId);
-        if (bindWeights == null) {
-            // [{"account":"zs","weight":100,"user_id":120,"register_time":17632487346}]
-            JSONObject jsonObject = new JSONObject();
-            jsonObject.put("account", toIncAccount);
-            jsonObject.put("weight", 100);
-            jsonObject.put("user_id", userId);
-            jsonObject.put("register_time", registerTime);
+        // 读 hbase 中目标设备已有的绑定账号权重信息 -> 计算新的权重列表 -> 写回 hbase
+        JSONArray updated = updateBindWeights(getDeviceAccountBindInfo(table, deviceId), toIncAccount, userId, registerTime);
+        Put put = new Put(Bytes.toBytes(deviceId));
+        put.addColumn(Bytes.toBytes("f"), Bytes.toBytes("q"), Bytes.toBytes(updated.toJSONString()));
+        table.put(put);
 
-            JSONArray objects = new JSONArray();
-            objects.add(jsonObject);
+    }
 
 
-            // 将新构造的设备-账号绑定信息，放入hbase表
-            Put put = new Put(Bytes.toBytes(deviceId));
-            put.addColumn(Bytes.toBytes("f"), Bytes.toBytes("q"), Bytes.toBytes(objects.toJSONString()));
-            table.put(put);
+    /**
+     * 根据一次登录事件更新设备的绑定权重列表，不访问外部存储。
+     * <p>
+     * 规则：
+     * 1. existing 为 null 或空：返回只含当前账号的数组，weight=100
+     * 2. existing 包含当前账号：当前账号 weight+1，其他账号 weight×0.9
+     * 3. existing 不包含当前账号：其他账号 weight×0.9，并追加当前账号，weight=100
+     * <p>
+     * 同一账号在 existing 中重复出现时只保留第一条。
+     *
+     * @param existing     设备已有的绑定记录，可以为 null
+     * @param account      本次登录的账号
+     * @param userId       本次登录账号的 user_id
+     * @param registerTime 本次登录账号的注册时间
+     * @return 新的绑定记录数组（不修改入参）
+     */
+    public static JSONArray updateBindWeights(JSONArray existing, String account, long userId, long registerTime) {
+        JSONArray result = new JSONArray();
+        boolean found = false;
 
-        } else {
+        if (existing != null) {
+            Set<String> seenAccounts = new HashSet<>();
+            for (int i = 0; i < existing.size(); i++) {
+                JSONObject origin = existing.getJSONObject(i);
+                if (origin == null) continue;
 
-            // 遍历从hbase中取到的所有绑定关系数据
-            int size = bindWeights.size();
-            for (int i = 0; i < size; i++) {
-                JSONObject jsonObject = bindWeights.getJSONObject(i);
-                // 取出该账号之前的权重值
-                Float oldWeight = jsonObject.getFloat("weight");
+                String acc = origin.getString("account");
+                // 重复账号只保留第一条
+                if (!seenAccounts.add(acc)) continue;
 
-                // 判断本次遍历到的绑定关系，是否是本次输入数据中的账号
-                if (toIncAccount.equals(jsonObject.getString("account"))) {
+                // 拷贝元素，避免修改入参
+                JSONObject copy = new JSONObject(new HashMap<>(origin));
+                float oldWeight = origin.getFloatValue("weight");
+
+                if (account.equals(acc)) {
                     // 增加权重
-                    jsonObject.put("weight", oldWeight + 1);
+                    copy.put("weight", oldWeight + 1);
+                    found = true;
                 } else {
                     // 衰减权重
-                    jsonObject.put("weight", oldWeight * 0.9);
+                    copy.put("weight", (float) (oldWeight * 0.9));
                 }
+                result.add(copy);
             }
-
-            // 将修改后的数据，放回hbase
-            Put put = new Put(Bytes.toBytes(deviceId));
-            put.addColumn(Bytes.toBytes("f"), Bytes.toBytes("q"), Bytes.toBytes(bindWeights.toJSONString()));
-            table.put(put);
-
         }
 
+        if (!found) {
+            // [{"account":"zs","weight":100,"user_id":120,"register_time":17632487346}]
+            JSONObject newRecord = new JSONObject();
+            newRecord.put("account", account);
+            newRecord.put("weight", 100f);
+            newRecord.put("user_id", userId);
+            newRecord.put("register_time", registerTime);
+            result.add(newRecord);
+        }
 
+        return result;
     }
 
 
@@ -212,12 +235,13 @@ public class GuidUtils {
 
 
     /**
-     * 向hbase的计数器表，发送递增命令，得到新的临时id
+     * 向hbase的计数器表 device_tmp_maxid（rowkey "r"，列 f:q），发送递增命令，得到新的临时id
      * ----------------------------------------------------
      * rk      |      f:q                        |
      * ------------------------------------------------------
-     * r      |    1000001                      |
+     * r      |    100000001                    |
      * -------------------------------------------------------
+     * 初始化命令：incr 'device_tmp_maxid','r','f:q',100000000
      *
      * @param table
      * @return

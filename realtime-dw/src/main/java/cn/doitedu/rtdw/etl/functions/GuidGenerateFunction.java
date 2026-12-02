@@ -69,17 +69,17 @@ import java.sql.*;
  * -- 表结构说明
  * rowKey: "r"
  * family: "f"
- * qualifier : "maxid"
+ * qualifier : "q"
  * value:  100000001
  * <p>
  * ----------------------------------------------------
  * rk      |      f                        |
  * ------------------------------------------------------
- * r      | maxId:1000001                 |
+ * r      | q:100000001                   |
  * -------------------------------------------------------
  * <p>
  * -- 放入1亿这个初始值的客户端命令
- * incr 'device_tmp_maxid','r','f:maxid',100000000
+ * incr 'device_tmp_maxid','r','f:q',100000000
  * <p>
  * <p>
  * -- 创建hbase中的geohash地域信息维表
@@ -150,7 +150,7 @@ public class GuidGenerateFunction extends KeyedProcessFunction<String, EventBean
 
         // 设备id,临时guid,首访时间
         deviceTmpIdStateDescriptor = new MapStateDescriptor<String, Tuple2<Long, Long>>(
-                "device-account-id",
+                "device-tmp-id",
                 TypeInformation.of(String.class),
                 TypeInformation.of(new TypeHint<Tuple2<Long, Long>>() {
                 })

@@ -20,6 +20,12 @@ public class GaodeGpsUtil {
 
     public static void main(String[] args) throws IOException {
 
+        // 高德 Web 服务 API key 从环境变量 AMAP_KEY 读取，不写在源码中
+        String amapKey = System.getenv("AMAP_KEY");
+        if (StringUtils.isBlank(amapKey)) {
+            throw new IllegalStateException("环境变量 AMAP_KEY 未设置，请设置高德 Web 服务 API key 后再运行");
+        }
+
         // 构造hdfs的客户端
         Configuration conf = new Configuration();
         conf.set("fs.defaultFS", "hdfs://doitedu:8020/");
@@ -27,7 +33,7 @@ public class GaodeGpsUtil {
 
         // 创建一个http请求客户端
         CloseableHttpClient httpClient = HttpClientBuilder.create().build();
-        String requestUrl = "https://restapi.amap.com/v3/geocode/regeo?key=565bbb9a75ad9f030c51b4e42fde3373&location=";
+        String requestUrl = "https://restapi.amap.com/v3/geocode/regeo?key=" + amapKey + "&location=";
 
         // 创建一个写出结果数据的hdfs的文件及输出流
         FSDataOutputStream output = fs.create(new Path("/unknown-gps-know/2022-07-16/res.txt"));

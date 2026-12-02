@@ -60,7 +60,7 @@ public class TrafficAnalyseFunc extends KeyedProcessFunction<Tuple2<Long, String
         if ("launch".equals(eventBean.getEventid()) || pageLoadTimeState.value() == null) {
             pageLoadTimeState.update(eventBean.getTimestamp());
             splitSessionStartTimeState.update(eventBean.getTimestamp());
-            pageIdState.update(eventBean.getProperties().get("pageId"));
+            pageIdState.update(pageIdOf(eventBean));
         }
 
 
@@ -88,7 +88,7 @@ public class TrafficAnalyseFunc extends KeyedProcessFunction<Tuple2<Long, String
             // 更新状态中  "页面起始时间"
             pageLoadTimeState.update(eventBean.getTimestamp());
             // 更新状态中  "当前页面"
-            pageIdState.update(eventBean.getProperties().get("pageId"));
+            pageIdState.update(pageIdOf(eventBean));
         }
 
         // 判断本条数据是否是一个wakeup事件
@@ -106,7 +106,7 @@ public class TrafficAnalyseFunc extends KeyedProcessFunction<Tuple2<Long, String
                 eventBean.getSessionid() + "-" + splitSessionStartTimeState.value(),
                 eventBean.getEventid(),
                 eventBean.getTimestamp(),
-                eventBean.getProperties().get("pageId"),
+                pageIdOf(eventBean),
                 pageLoadTimeState.value(),
                 eventBean.getProvince(),
                 eventBean.getCity(),
@@ -116,5 +116,12 @@ public class TrafficAnalyseFunc extends KeyedProcessFunction<Tuple2<Long, String
                 eventBean.getReleasechannel()
         ));
 
+    }
+
+    /**
+     * 取事件的 pageId；properties 为 null 时返回 null
+     */
+    private static String pageIdOf(EventBean eventBean) {
+        return eventBean.getProperties() == null ? null : eventBean.getProperties().get("pageId");
     }
 }

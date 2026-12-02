@@ -3,6 +3,7 @@ package cn.doitedu.rtdw.etl;
 import cn.doitedu.rtdw.etl.functions.TrafficAnalyseFunc;
 import cn.doitedu.rtdw.etl.pojo.EventBean;
 import cn.doitedu.rtdw.etl.pojo.TrafficBean;
+import cn.doitedu.rtdw.utils.EventBeanUtils;
 import com.alibaba.fastjson.JSON;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.serialization.SimpleStringSchema;
@@ -28,7 +29,7 @@ public class MallAppTrafficDwsEtl {
 
         // 构造一个 kafka 的source
         KafkaSource<String> kafkaSource = KafkaSource.<String>builder()
-                .setTopics("dwd-applog-detail2")
+                .setTopics("dwd-applog-detail")
                 .setBootstrapServers("doitedu:9092")
                 .setValueOnlyDeserializer(new SimpleStringSchema())
                 .setGroupId("tr")
@@ -41,7 +42,8 @@ public class MallAppTrafficDwsEtl {
                 "dwd-applog");
 
         // 带上事件时间语义和watermark生成策略的  bean对象数据流
-        DataStream<EventBean> beanStream = sourceStream.map(json -> JSON.parseObject(json, EventBean.class));
+        // 预处理作业输出的 JSON 中 properties 可能为空，只带 propsJson，这里还原成 Map
+        DataStream<EventBean> beanStream = sourceStream.map(json -> EventBeanUtils.restoreProperties(JSON.parseObject(json, EventBean.class)));
 
         DataStream<TrafficBean> trafficStream = beanStream
                 .keyBy(new KeySelector<EventBean, Tuple2<Long, String>>() {

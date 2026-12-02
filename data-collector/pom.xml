@@ -105,9 +105,9 @@
         </dependency>
 
         <dependency>
-            <groupId>com.ververica</groupId>
-            <artifactId>flink-sql-connector-mysql-cdc</artifactId>
-            <version>2.3-SNAPSHOT</version>
+            <groupId>org.apache.doris</groupId>
+            <artifactId>flink-doris-connector-1.14_2.12</artifactId>
+            <version>1.0.3</version>
             <systemPath>${basedir}/../lib/flink-doris-connector-1.14_2.12-1.0.3.jar</systemPath>
             <scope>system</scope>
         </dependency>
